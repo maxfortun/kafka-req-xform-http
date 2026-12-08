@@ -234,7 +234,7 @@ public class HttpProduceResponseDataInterceptor extends AbstractTransformer impl
                         String[] tokens = httpHeaderString.split("\\s*=\\s*");
                         httpRequest.header(tokens[0], tokens[1]);
                     } catch (Exception e) {
-                        log.warn("{}: failed to parse header: {}", transformerName, httpHeaderString, e);
+                        log.warn("{}: failed to parse header: {}", transformerName, Sensitive.maskEntry(httpHeaderString), e);
                     }
                 }
             }
