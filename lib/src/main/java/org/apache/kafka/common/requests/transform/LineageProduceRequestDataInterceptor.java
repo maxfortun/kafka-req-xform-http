@@ -18,8 +18,8 @@ package org.apache.kafka.common.requests.transform;
 
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.apache.kafka.common.message.ProduceRequestData;
-import org.apache.kafka.common.record.Record;
-import org.apache.kafka.common.record.RecordBatch;
+import org.apache.kafka.common.record.internal.Record;
+import org.apache.kafka.common.record.internal.RecordBatch;
 
 /**
  * Adds the lineage header, delegating to LineageProduceRequestDataTransformer so both share one implementation

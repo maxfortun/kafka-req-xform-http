@@ -11,12 +11,12 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.apache.kafka.common.header.internals.RecordHeaders;
-import org.apache.kafka.common.record.CompressionType;
-import org.apache.kafka.common.record.MemoryRecords;
-import org.apache.kafka.common.record.MemoryRecordsBuilder;
-import org.apache.kafka.common.record.Record;
-import org.apache.kafka.common.record.RecordBatch;
-import org.apache.kafka.common.record.SimpleRecord;
+import org.apache.kafka.common.compress.Compression;
+import org.apache.kafka.common.record.internal.MemoryRecords;
+import org.apache.kafka.common.record.internal.MemoryRecordsBuilder;
+import org.apache.kafka.common.record.internal.Record;
+import org.apache.kafka.common.record.internal.RecordBatch;
+import org.apache.kafka.common.record.internal.SimpleRecord;
 import org.apache.kafka.common.record.TimestampType;
 import org.junit.After;
 import org.junit.Rule;
@@ -199,7 +199,7 @@ public class AbstractTransformerTest {
 
     @Test
     public void newRecordKeepsTimestampKeyAndOffset() throws Exception {
-        MemoryRecords records = MemoryRecords.withRecords(CompressionType.NONE,
+        MemoryRecords records = MemoryRecords.withRecords(Compression.NONE,
             new SimpleRecord(1234L, ProduceRequests.bytes("k0"), ProduceRequests.bytes("v0")),
             new SimpleRecord(5678L, ProduceRequests.bytes("k1"), ProduceRequests.bytes("v1")));
         RecordBatch batch = records.batches().iterator().next();
@@ -217,7 +217,7 @@ public class AbstractTransformerTest {
     @Test
     public void newRecordKeepsLogAppendTime() throws Exception {
         MemoryRecordsBuilder builder = MemoryRecords.builder(ByteBuffer.allocate(1024), RecordBatch.CURRENT_MAGIC_VALUE,
-            CompressionType.NONE, TimestampType.LOG_APPEND_TIME, 0L, 9999L);
+            Compression.NONE, TimestampType.LOG_APPEND_TIME, 0L, 9999L);
         builder.append(1234L, ProduceRequests.bytes("k0"), ProduceRequests.bytes("v0"));
         RecordBatch batch = builder.build().batches().iterator().next();
         Record record = batch.iterator().next();

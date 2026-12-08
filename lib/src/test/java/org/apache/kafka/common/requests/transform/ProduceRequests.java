@@ -1,5 +1,7 @@
 package org.apache.kafka.common.requests.transform;
 
+import org.apache.kafka.common.Uuid;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -8,11 +10,11 @@ import java.util.List;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.apache.kafka.common.message.ProduceRequestData;
-import org.apache.kafka.common.record.CompressionType;
-import org.apache.kafka.common.record.MemoryRecords;
-import org.apache.kafka.common.record.Record;
-import org.apache.kafka.common.record.RecordBatch;
-import org.apache.kafka.common.record.SimpleRecord;
+import org.apache.kafka.common.compress.Compression;
+import org.apache.kafka.common.record.internal.MemoryRecords;
+import org.apache.kafka.common.record.internal.Record;
+import org.apache.kafka.common.record.internal.RecordBatch;
+import org.apache.kafka.common.record.internal.SimpleRecord;
 
 /** Builds produce requests and reads records back out of them. */
 final class ProduceRequests {
@@ -30,7 +32,7 @@ final class ProduceRequests {
     }
 
     ProduceRequests add(String topic, int partition, MemoryRecords records) {
-        ProduceRequestData.TopicProduceData topicData = data.topicData().find(topic);
+        ProduceRequestData.TopicProduceData topicData = data.topicData().find(topic, Uuid.ZERO_UUID);
         if (null == topicData) {
             topicData = new ProduceRequestData.TopicProduceData().setName(topic);
             data.topicData().add(topicData);
@@ -52,15 +54,15 @@ final class ProduceRequests {
     }
 
     static MemoryRecords plain(SimpleRecord... records) {
-        return MemoryRecords.withRecords(CompressionType.NONE, records);
+        return MemoryRecords.withRecords(Compression.NONE, records);
     }
 
     static MemoryRecords idempotent(SimpleRecord... records) {
-        return MemoryRecords.withIdempotentRecords(CompressionType.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, records);
+        return MemoryRecords.withIdempotentRecords(Compression.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, records);
     }
 
     static MemoryRecords transactional(SimpleRecord... records) {
-        return MemoryRecords.withTransactionalRecords(CompressionType.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, records);
+        return MemoryRecords.withTransactionalRecords(Compression.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, records);
     }
 
     static MemoryRecords concat(MemoryRecords... parts) {
@@ -77,7 +79,7 @@ final class ProduceRequests {
     }
 
     static MemoryRecords records(ProduceRequestData data, String topic, int partition) {
-        ProduceRequestData.TopicProduceData topicData = data.topicData().find(topic);
+        ProduceRequestData.TopicProduceData topicData = data.topicData().find(topic, Uuid.ZERO_UUID);
         if (null == topicData) {
             return null;
         }

@@ -2,14 +2,12 @@
 
 
 ### Build
-Must set `KAFKA_VERSION` for build to work.
+Must set `KAFKA_VERSION` for build to work: the version the Kafka fork with the produce interceptor hooks is
+installed under in `~/.m2`. This branch (`main`) is for Kafka 4.4, on the fork's `feature/produce-request-interceptor-4.4`;
+Kafka 3.7 is on `feature/produce-request-interceptor-3.7`, against the fork's branch of the same name.
 ```
 export JAVA_HOME=$(/usr/libexec/java_home -v 17.0.16)
-KAFKA_VERSION=3.7.2-SNAPSHOT ./gradlew jar
-```
-or
-```
-KAFKA_VERSION=4.0.0-SNAPSHOT ./gradlew jar
+KAFKA_VERSION=4.4.0-MAX1 ./gradlew jar
 ```
 
 ### Integration Tests
@@ -20,10 +18,10 @@ KAFKA_VERSION=4.0.0-SNAPSHOT ./gradlew jar
 off unless a record sets `content-lake-broker-enable=true`, and records steer the stub with `it-lake-fail`
 (`always`, or fail the first N calls). Requires Docker; not part of `check`.
 ```
-KAFKA_VERSION=3.7.2-MAX12 ./gradlew integrationTest
+KAFKA_VERSION=4.4.0-MAX1 ./gradlew integrationTest
 ```
-DLQ routing needs a fork build that only answers for the partitions a client sent (3.7.2-MAX12 or later).
-Override the base image with `-PkafkaBaseImage=apache/kafka:3.7.2`. The image's files are in
+DLQ routing needs a fork build that only answers for the partitions a client sent (every 4.4 build of the fork; on 3.7,
+3.7.2-MAX12 or later). Override the base image with `-PkafkaBaseImage=apache/kafka:4.4.0`. The image's files are in
 `lib/src/integrationTest/resources/docker`. Broker logs are printed when a test fails.
 
 ### Performance: Kafka with and without the content lake

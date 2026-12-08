@@ -14,8 +14,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
-import org.apache.kafka.common.record.MemoryRecords;
-import org.apache.kafka.common.record.Record;
+import org.apache.kafka.common.record.internal.MemoryRecords;
+import org.apache.kafka.common.record.internal.Record;
 import org.apache.kafka.common.requests.InterceptResult;
 import org.junit.Before;
 import org.junit.Rule;
