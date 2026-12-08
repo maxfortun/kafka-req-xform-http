@@ -33,15 +33,15 @@ import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 
-import org.apache.kafka.common.record.CompressionType;
-import org.apache.kafka.common.record.DefaultRecord;
-import org.apache.kafka.common.record.MemoryRecords;
-import org.apache.kafka.common.record.MemoryRecordsBuilder;
-import org.apache.kafka.common.record.Record;
-import org.apache.kafka.common.record.RecordBatch;
+import org.apache.kafka.common.compress.Compression;
+import org.apache.kafka.common.record.internal.DefaultRecord;
+import org.apache.kafka.common.record.internal.MemoryRecords;
+import org.apache.kafka.common.record.internal.MemoryRecordsBuilder;
+import org.apache.kafka.common.record.internal.Record;
+import org.apache.kafka.common.record.internal.RecordBatch;
 import org.apache.kafka.common.record.TimestampType;
 
-import org.apache.kafka.common.utils.ByteBufferOutputStream;
+import org.apache.kafka.common.utils.internals.ByteBufferOutputStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -95,14 +95,14 @@ public abstract class AbstractTransformer {
         String fullKey = transformerName+"-"+key;
         String value = System.getProperty(fullKey);
         if(null != value) {
-            log.trace("{}: appConfig prop {} = {}", transformerName, fullKey, value);
+            log.trace("{}: appConfig prop {} = {}", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
         
         fullKey = transformerName.replaceAll("[.-]", "_")+"_"+key;
         value = System.getenv(fullKey);
         if(null != value) {
-            log.trace("{}: appConfig env {} = {}", transformerName, fullKey, value);
+            log.trace("{}: appConfig env {} = {}", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
         
@@ -117,7 +117,7 @@ public abstract class AbstractTransformer {
         }
 
         if(null != value) {
-            log.trace("{}: appConfig bundle {} = {}", transformerName, fullKey, value);
+            log.trace("{}: appConfig bundle {} = {}", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
 
@@ -137,12 +137,12 @@ public abstract class AbstractTransformer {
                 log.trace(message);
                 throw new IllegalArgumentException(message);
             }
-            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, value, defaultValue);
+            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, Sensitive.forLog(key, value), defaultValue);
             return defaultValue;
         }
         
         boolean result = value.matches(pattern);
-        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, value, result);
+        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, Sensitive.forLog(key, value), result);
         return result;
     }
 
@@ -162,12 +162,12 @@ public abstract class AbstractTransformer {
                 log.trace(message);
                 throw new IllegalArgumentException(message);
             }
-            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, value, defaultValue);
+            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, Sensitive.forLog(key, value), defaultValue);
             return defaultValue;
         }
         
         boolean result = value.matches(pattern);
-        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, value, result);
+        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, Sensitive.forLog(key, value), result);
         return result;
     }
 
@@ -186,7 +186,7 @@ public abstract class AbstractTransformer {
             }
 
             String value = Utils.utf8(header.value());
-            log.debug("{}: Header {} is {}.", transformerName, fullKey, value);
+            log.debug("{}: Header {} is {}.", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
 
@@ -205,7 +205,7 @@ public abstract class AbstractTransformer {
         int headerId = 0;
         for(String key : keys) {
             String value = String.join(",", map.get(key));
-            log.debug("{}: header {}={}", transformerName, key, value);
+            log.debug("{}: header {}={}", transformerName, key, Sensitive.mask(key, value));
             headers[headerId++] = new RecordHeader(key, value.getBytes());
         }
         return headers;
@@ -229,7 +229,7 @@ public abstract class AbstractTransformer {
         return MemoryRecords.builder(
             ByteBuffer.allocate(initialSize),
             RecordBatch.CURRENT_MAGIC_VALUE,
-            CompressionType.NONE,
+            Compression.NONE,
             recordBatch.timestampType(),
             recordBatch.baseOffset(),
             logAppendTime,
@@ -248,24 +248,22 @@ public abstract class AbstractTransformer {
 
     protected Record newRecord(RecordBatch recordBatch, Record record, Header[] headers, ByteBuffer body) throws IOException {
         ByteBufferOutputStream out = new ByteBufferOutputStream(1024);
+        // Zero timestamp delta over the record's own timestamp; a delta over NO_TIMESTAMP (-1) shifts it by 1ms.
         DefaultRecord.writeTo(
             new DataOutputStream(out),
             (int)record.offset(),
-            record.timestamp(),
+            0L,
             record.key(),
             body,
             headers
         );
         ByteBuffer buffer = out.buffer();
         buffer.flip();
-        
-        long timestamp = recordBatch.timestampType() == TimestampType.LOG_APPEND_TIME ?
-            recordBatch.maxTimestamp() : RecordBatch.NO_TIMESTAMP;
 
         DefaultRecord newRecord = DefaultRecord.readFrom(
             buffer,
             recordBatch.baseOffset(),
-            timestamp,
+            record.timestamp(),
             recordBatch.baseSequence(),
             null
         );

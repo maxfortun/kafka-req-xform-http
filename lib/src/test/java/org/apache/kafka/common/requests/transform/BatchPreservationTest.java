@@ -1,5 +1,7 @@
 package org.apache.kafka.common.requests.transform;
 
+import org.apache.kafka.common.Uuid;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -13,13 +15,13 @@ import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.apache.kafka.common.message.FetchResponseData;
 import org.apache.kafka.common.message.ProduceRequestData;
-import org.apache.kafka.common.record.CompressionType;
-import org.apache.kafka.common.record.ControlRecordType;
-import org.apache.kafka.common.record.EndTransactionMarker;
-import org.apache.kafka.common.record.MemoryRecords;
-import org.apache.kafka.common.record.Record;
-import org.apache.kafka.common.record.RecordBatch;
-import org.apache.kafka.common.record.SimpleRecord;
+import org.apache.kafka.common.compress.Compression;
+import org.apache.kafka.common.record.internal.ControlRecordType;
+import org.apache.kafka.common.record.internal.EndTransactionMarker;
+import org.apache.kafka.common.record.internal.MemoryRecords;
+import org.apache.kafka.common.record.internal.Record;
+import org.apache.kafka.common.record.internal.RecordBatch;
+import org.apache.kafka.common.record.internal.SimpleRecord;
 import org.junit.Test;
 
 public class BatchPreservationTest {
@@ -102,7 +104,7 @@ public class BatchPreservationTest {
         ProduceRequestData.TopicProduceDataCollection topics = new ProduceRequestData.TopicProduceDataCollection();
         topics.add(new ProduceRequestData.TopicProduceData().setName("t").setPartitionData(Collections.singletonList(partition)));
         ProduceRequestData out = new HeaderProduceTransformer().transform(new ProduceRequestData().setAcks((short) -1).setTopicData(topics), (short) 9);
-        return (MemoryRecords) out.topicData().find("t").partitionData().get(0).records();
+        return (MemoryRecords) out.topicData().find("t", Uuid.ZERO_UUID).partitionData().get(0).records();
     }
 
     private MemoryRecords fetch(MemoryRecords in) {
@@ -115,7 +117,7 @@ public class BatchPreservationTest {
 
     @Test
     public void produceKeepsIdempotentProducerState() {
-        MemoryRecords in = MemoryRecords.withIdempotentRecords(CompressionType.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, simpleRecords());
+        MemoryRecords in = MemoryRecords.withIdempotentRecords(Compression.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, simpleRecords());
         List<RecordBatch> outBatches = batches(produce(in));
 
         assertEquals(1, outBatches.size());
@@ -126,7 +128,7 @@ public class BatchPreservationTest {
 
     @Test
     public void produceKeepsTransactionalFlag() {
-        MemoryRecords in = MemoryRecords.withTransactionalRecords(CompressionType.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, simpleRecords());
+        MemoryRecords in = MemoryRecords.withTransactionalRecords(Compression.NONE, PRODUCER_ID, PRODUCER_EPOCH, BASE_SEQUENCE, simpleRecords());
         List<RecordBatch> outBatches = batches(produce(in));
 
         assertEquals(1, outBatches.size());
@@ -138,7 +140,7 @@ public class BatchPreservationTest {
     @Test
     public void fetchKeepsOffsetsProducerStateAndControlBatches() {
         long baseOffset = 5_000_000_000L; // beyond int range, to catch offset truncation
-        MemoryRecords data = MemoryRecords.withTransactionalRecords(baseOffset, CompressionType.NONE, PRODUCER_ID, PRODUCER_EPOCH,
+        MemoryRecords data = MemoryRecords.withTransactionalRecords(baseOffset, Compression.NONE, PRODUCER_ID, PRODUCER_EPOCH,
             BASE_SEQUENCE, LEADER_EPOCH, simpleRecords());
         MemoryRecords marker = MemoryRecords.withEndTransactionMarker(baseOffset + 3, 2000L, LEADER_EPOCH, PRODUCER_ID, PRODUCER_EPOCH,
             new EndTransactionMarker(ControlRecordType.COMMIT, 0));

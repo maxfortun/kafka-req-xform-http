@@ -47,7 +47,7 @@ public class Utils {
             stringBuffer.append("  H:");
             stringBuffer.append(header.key());
             stringBuffer.append("=");
-            stringBuffer.append(new String(header.value(), StandardCharsets.UTF_8));
+            stringBuffer.append(Sensitive.mask(header.key(), null == header.value() ? null : new String(header.value(), StandardCharsets.UTF_8)));
             stringBuffer.append("\n");
         }
         return stringBuffer.toString();

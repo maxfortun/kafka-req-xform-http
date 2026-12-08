@@ -2,14 +2,56 @@
 
 
 ### Build
-Must set `KAFKA_VERSION` for build to work.
+Must set `KAFKA_VERSION` for build to work: the version the Kafka fork with the produce interceptor hooks is
+installed under in `~/.m2`. This branch (`main`) is for Kafka 4.4, on the fork's `feature/produce-request-interceptor-4.4`;
+Kafka 3.7 is on `feature/produce-request-interceptor-3.7`, against the fork's branch of the same name.
 ```
 export JAVA_HOME=$(/usr/libexec/java_home -v 17.0.16)
-KAFKA_VERSION=3.7.2-SNAPSHOT ./gradlew jar
+KAFKA_VERSION=4.4.0-MAX1 ./gradlew jar
 ```
-or
+
+### Integration Tests
+`integrationTest` runs a single-node broker in Docker and produces/consumes against it. The image is the stock
+`apache/kafka:<x.y.z>` image with the fork's `kafka-clients` and `kafka_2.13` jars for `KAFKA_VERSION` swapped in from
+`~/.m2` (install the fork first), plus this plugin with the production interceptor chains: pre-write
+`lineage,content-lake` and post-write `content-lake-offsets`. Both call a stub lake in the test JVM. Content-lake is
+off unless a record sets `content-lake-broker-enable=true`, and records steer the stub with `it-lake-fail`
+(`always`, or fail the first N calls). Requires Docker; not part of `check`.
 ```
-KAFKA_VERSION=4.0.0-SNAPSHOT ./gradlew jar
+KAFKA_VERSION=4.4.0-MAX1 ./gradlew integrationTest
+```
+DLQ routing needs a fork build that only answers for the partitions a client sent (every 4.4 build of the fork; on 3.7,
+3.7.2-MAX12 or later). Override the base image with `-PkafkaBaseImage=apache/kafka:4.4.0`. The image's files are in
+`lib/src/integrationTest/resources/docker`. Broker logs are printed when a test fails.
+
+### Performance: Kafka with and without the content lake
+[`perf/`](perf/README.md) compares the same broker with and without the content-lake interceptor, at 100 KB to 1 GB
+records, with the broker's disk unthrottled and capped at 50 MB/s. With the lake, the broker logs only a claim check
+(the lake's record id and URLs) and the content goes to the lake's Redis tier, persisted to Mongo and disk afterwards.
+
+| record | plain, disk capped | lake, disk capped | plain, uncapped | lake, uncapped |
+|---|---|---|---|---|
+| 100 KB | 60 MB/s | 57 MB/s | 588 MB/s | 56 MB/s |
+| 1 MB | 59 MB/s | 290 MB/s | 579 MB/s | 282 MB/s |
+| 4 MB | 56 MB/s | 384 MB/s | 432 MB/s | 382 MB/s |
+| 100 MB | 57 MB/s | 119 MB/s | 157 MB/s | 130 MB/s |
+| 1 GB | 17 MB/s | 18 MB/s | 18 MB/s | 17 MB/s |
+
+- **When the broker disk is the bottleneck, the lake raises throughput 2-7x for 1-100 MB records**, and broker disk
+  writes drop from about 3 GB per run to almost nothing. Durable throughput depends on enough cache workers to keep up
+  (4 workers persisted 217-296 MB/s).
+- **Small records and brokers with spare disk bandwidth are faster without it**: the plugin makes one synchronous HTTP
+  call per record.
+- **1 GB records are slow through Kafka on both paths** (about 18 MB/s per producer); uploading them straight to the
+  lake runs at 276-458 MB/s, so very large files are better checked in by the producer, with only the claim check on
+  Kafka.
+- **Projected cost** at 1 GB/s of 1 MB records, 7 days retention, replication 3: plain Kafka about $491k/month, Kafka
+  with tiered storage $234k, the lake $226k, or $155k with its traffic kept in one AZ. See
+  [`perf/project.py`](perf/project.py) to project your own ingest, record size, retention and prices.
+
+```
+cd perf && ./prepare.sh && ./run.sh
+python3 project.py --ingest-mb-s 1000 --record-mb 1
 ```
 
 ### Request Headers
@@ -191,6 +233,7 @@ Each key's `.scopes` companion (e.g. `content_lake_uri.scopes`) can be overridde
 | `HOSTNAME` | Sent to the service as `{prefix}hostname`, and added to the response when `headers.res` matches `hostname` |
 | Any variable matching `headers.envPattern` | When `headers.res` matches `env`, added to the record as `{prefix}env-{NAME}`, with `_` replaced by `-` |
 | `CLASSPATH` | Where `{name}.properties` and `TransformingProduceRequestParser.properties` are found |
+| `KAFKA_XFORM_HTTP_SENSITIVE_HEADERS` | Headers whose values are logged as `***`: a header is sensitive when its name contains a match of this pattern (case-insensitive). Default `authorization\|cookie\|api[-_.]?key\|token\|secret\|passw\|credential\|session\|signature`. Applies to every log line that prints headers or config values, including the request and response dumped on an HTTP error, and to `name=value` pairs in config values (`headers.http`). The headers sent and kept on records are unchanged |
 
 ---
 
