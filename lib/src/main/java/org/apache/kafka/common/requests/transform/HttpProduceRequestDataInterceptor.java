@@ -22,6 +22,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeaders;
@@ -55,6 +56,8 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
     private final String defaultOnException;
     private final Errors retriableError;
     private final Errors nonRetriableError;
+    // HTTP statuses the producer must not retry (a blank pattern: none)
+    private final Pattern nonRetriableStatus;
 
     public HttpProduceRequestDataInterceptor(String transformerName) throws Exception {
         super(transformerName);
@@ -86,6 +89,24 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
 
         String nonRetriableErrorName = appConfig("error.nonRetriable", "INVALID_RECORD");
         nonRetriableError = Errors.valueOf(nonRetriableErrorName);
+
+        // A 4xx says the record itself is wrong, and retrying it can't help; except 401 and 403 (credentials), 408 and 429
+        String nonRetriableStatusPattern = appConfig("error.nonRetriableStatus", "^4(?!01|03|08|29)\\d\\d$");
+        nonRetriableStatus = null == nonRetriableStatusPattern || nonRetriableStatusPattern.isBlank()
+            ? null : Pattern.compile(nonRetriableStatusPattern);
+    }
+
+    /** Whether e (or a cause) is an HTTP answer whose status matches error.nonRetriableStatus. */
+    boolean isNonRetriable(Throwable e) {
+        if (null == nonRetriableStatus) {
+            return false;
+        }
+        for (Throwable t = e; null != t; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof HttpResponseException) {
+                return nonRetriableStatus.matcher(String.valueOf(((HttpResponseException) t).httpResponse().statusCode())).find();
+            }
+        }
+        return false;
     }
 
     @Override
@@ -168,7 +189,19 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
             }
 
             // Handle error - return a partition error (this is the new behavior!)
+            boolean nonRetriable = isNonRetriable(e);
             if ("error".equalsIgnoreCase(onException)) {
+                // A non-retriable answer fails the producer at once: no retry counting, no DLQ
+                if (nonRetriable) {
+                    if (null != retryTracker) {
+                        String txnId = getTxnId(recordHeaders);
+                        if (null != txnId) {
+                            retryTracker.clear(txnId);
+                        }
+                    }
+                    throw new PartitionErrorException(nonRetriableError, "HTTP call failed: " + e.getMessage(), e);
+                }
+
                 // Check retry tracking first
                 if (null != retryTracker) {
                     String txnId = getTxnId(recordHeaders);
@@ -206,7 +239,7 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
             }
 
             // Default: throw partition error
-            throw new PartitionErrorException(retriableError, "HTTP call failed: " + e.getMessage(), e);
+            throw new PartitionErrorException(nonRetriable ? nonRetriableError : retriableError, "HTTP call failed: " + e.getMessage(), e);
         }
     }
 
