@@ -217,10 +217,12 @@ public class HttpProduceRequestDataInterceptorTest {
     }
 
     @Test
-    public void serverErrorsTimeoutsAndThrottlingStayRetriable() throws Exception {
+    public void serverErrorsCredentialsTimeoutsAndThrottlingStayRetriable() throws Exception {
         assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(503));
         assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(408));
         assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(429));
+        assertEquals("credentials: fixed outside the record", Errors.REQUEST_TIMED_OUT, errorFor(401));
+        assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(403));
     }
 
     @Test

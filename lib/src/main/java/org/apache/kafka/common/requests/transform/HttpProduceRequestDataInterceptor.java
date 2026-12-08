@@ -90,8 +90,8 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
         String nonRetriableErrorName = appConfig("error.nonRetriable", "INVALID_RECORD");
         nonRetriableError = Errors.valueOf(nonRetriableErrorName);
 
-        // A 4xx says the record itself is wrong, and retrying it can't help; 408 and 429 are the exceptions
-        String nonRetriableStatusPattern = appConfig("error.nonRetriableStatus", "^4(?!08|29)\\d\\d$");
+        // A 4xx says the record itself is wrong, and retrying it can't help; except 401 and 403 (credentials), 408 and 429
+        String nonRetriableStatusPattern = appConfig("error.nonRetriableStatus", "^4(?!01|03|08|29)\\d\\d$");
         nonRetriableStatus = null == nonRetriableStatusPattern || nonRetriableStatusPattern.isBlank()
             ? null : Pattern.compile(nonRetriableStatusPattern);
     }

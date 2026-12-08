@@ -112,9 +112,9 @@ With `onException=error`, a failed record fails its partition with a Kafka error
 
 | Name | Default | Effect |
 |------|---------|--------|
-| `error.retriable` | `REQUEST_TIMED_OUT` | Code for failures worth retrying: 5xx, 408, 429, connection errors and timeouts. The producer retries, and retry tracking (below) counts the attempts |
+| `error.retriable` | `REQUEST_TIMED_OUT` | Code for failures worth retrying: 5xx, 401, 403, 408, 429, connection errors and timeouts. The producer retries, and retry tracking (below) counts the attempts |
 | `error.nonRetriable` | `INVALID_RECORD` | Code for HTTP statuses matching `error.nonRetriableStatus`. The producer fails at once: no retry, no retry counting, no DLQ |
-| `error.nonRetriableStatus` | `^4(?!08\|29)\d\d$` | Regex on the HTTP status code: every 4xx except 408 (Request Timeout) and 429 (Too Many Requests). Blank: every failure is retriable |
+| `error.nonRetriableStatus` | `^4(?!01\|03\|08\|29)\d\d$` | Regex on the HTTP status code: every 4xx except 401 and 403 (credentials, fixed outside the record), 408 (Request Timeout) and 429 (Too Many Requests). Blank: every failure is retriable |
 
 ### Retry Tracking
 
