@@ -204,6 +204,46 @@ public class HttpProduceRequestDataInterceptorTest {
         assertEquals(Errors.NOT_ENOUGH_REPLICAS, result.partitionErrors().get(new TopicPartition(topic, 0)));
     }
 
+    private Errors errorFor(int status) throws Exception {
+        lake.respond(request -> new StubHttpServer.Response(status, "status " + status));
+        return send(interceptor(), plain(record("k0", "v0"))).partitionErrors().get(new TopicPartition(topic, 0));
+    }
+
+    @Test
+    public void aClientErrorFailsTheProducerWithANonRetriableError() throws Exception {
+        assertEquals(Errors.INVALID_RECORD, errorFor(400));
+        assertEquals(Errors.INVALID_RECORD, errorFor(404));
+        assertEquals(Errors.INVALID_RECORD, errorFor(422));
+    }
+
+    @Test
+    public void serverErrorsTimeoutsAndThrottlingStayRetriable() throws Exception {
+        assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(503));
+        assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(408));
+        assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(429));
+    }
+
+    @Test
+    public void aClientErrorIsNeitherCountedNorRoutedToTheDlq() throws Exception {
+        config.set("retry.txnIdHeader", "cl-api-txn-id").set("retry.maxAttempts", "1");
+        lake.respond(request -> new StubHttpServer.Response(404, "no such story"));
+
+        InterceptResult result = send(interceptor(), idempotent(record("k0", "v0", "cl-api-txn-id", "tx-1")));
+
+        assertEquals(Map.of(new TopicPartition(topic, 0), Errors.INVALID_RECORD), result.partitionErrors());
+        assertNull("no DLQ topic", records(result.data(), "__" + topic + "-dlq", 0));
+        assertEquals(1, lake.requests().size());
+    }
+
+    @Test
+    public void nonRetriableStatusesAreConfigurable() throws Exception {
+        config.set("error.nonRetriableStatus", "^(404|501)$").set("error.nonRetriable", "CORRUPT_MESSAGE");
+        assertEquals(Errors.CORRUPT_MESSAGE, errorFor(501));
+        assertEquals(Errors.REQUEST_TIMED_OUT, errorFor(400));
+        config.set("error.nonRetriableStatus", " ");
+        assertEquals("blank: every failure is retriable", Errors.REQUEST_TIMED_OUT, errorFor(404));
+    }
+
     @Test
     public void unreachableLakeIsRetriable() throws Exception {
         int closedPort;
