@@ -44,7 +44,7 @@ public abstract class AbstractHttpRequest {
 
     static String formatHeaders(Map<String, List<String>> headers) {
         return headers.entrySet().stream()
-            .map(entry -> entry.getKey() + ": " + String.join(", ", entry.getValue()))
+            .map(entry -> entry.getKey() + ": " + Sensitive.mask(entry.getKey(), String.join(", ", entry.getValue())))
             .collect(Collectors.joining("\n"));
     }
 

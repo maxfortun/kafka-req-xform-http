@@ -95,14 +95,14 @@ public abstract class AbstractTransformer {
         String fullKey = transformerName+"-"+key;
         String value = System.getProperty(fullKey);
         if(null != value) {
-            log.trace("{}: appConfig prop {} = {}", transformerName, fullKey, value);
+            log.trace("{}: appConfig prop {} = {}", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
         
         fullKey = transformerName.replaceAll("[.-]", "_")+"_"+key;
         value = System.getenv(fullKey);
         if(null != value) {
-            log.trace("{}: appConfig env {} = {}", transformerName, fullKey, value);
+            log.trace("{}: appConfig env {} = {}", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
         
@@ -117,7 +117,7 @@ public abstract class AbstractTransformer {
         }
 
         if(null != value) {
-            log.trace("{}: appConfig bundle {} = {}", transformerName, fullKey, value);
+            log.trace("{}: appConfig bundle {} = {}", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
 
@@ -137,12 +137,12 @@ public abstract class AbstractTransformer {
                 log.trace(message);
                 throw new IllegalArgumentException(message);
             }
-            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, value, defaultValue);
+            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, Sensitive.forLog(key, value), defaultValue);
             return defaultValue;
         }
         
         boolean result = value.matches(pattern);
-        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, value, result);
+        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, Sensitive.forLog(key, value), result);
         return result;
     }
 
@@ -162,12 +162,12 @@ public abstract class AbstractTransformer {
                 log.trace(message);
                 throw new IllegalArgumentException(message);
             }
-            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, value, defaultValue);
+            log.trace("{}: No pattern configured for {} = {}. Defaulting to {}.", transformerName, key, Sensitive.forLog(key, value), defaultValue);
             return defaultValue;
         }
         
         boolean result = value.matches(pattern);
-        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, value, result);
+        log.trace("{}: {} configured for {} = {}. Returning {}.", transformerName, pattern, key, Sensitive.forLog(key, value), result);
         return result;
     }
 
@@ -186,7 +186,7 @@ public abstract class AbstractTransformer {
             }
 
             String value = Utils.utf8(header.value());
-            log.debug("{}: Header {} is {}.", transformerName, fullKey, value);
+            log.debug("{}: Header {} is {}.", transformerName, fullKey, Sensitive.forLog(fullKey, value));
             return value;
         }
 
@@ -205,7 +205,7 @@ public abstract class AbstractTransformer {
         int headerId = 0;
         for(String key : keys) {
             String value = String.join(",", map.get(key));
-            log.debug("{}: header {}={}", transformerName, key, value);
+            log.debug("{}: header {}={}", transformerName, key, Sensitive.mask(key, value));
             headers[headerId++] = new RecordHeader(key, value.getBytes());
         }
         return headers;

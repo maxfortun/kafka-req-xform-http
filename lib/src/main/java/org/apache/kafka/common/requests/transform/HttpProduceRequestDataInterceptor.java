@@ -284,11 +284,11 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
                     String value = Utils.utf8(header.value());
 
                     if (key.matches(headerPrefixPattern)) {
-                        log.debug("{}: request header {}={} not added to request, matches headerPrefixPattern {}", transformerName, key, value, headerPrefixPattern);
+                        log.debug("{}: request header {}={} not added to request, matches headerPrefixPattern {}", transformerName, key, Sensitive.mask(key, value), headerPrefixPattern);
                         return false;
                     }
 
-                    log.debug("{}: request header {}={} added to request, doesn't match headerPrefixPattern {}", transformerName, key, value, headerPrefixPattern);
+                    log.debug("{}: request header {}={} added to request, doesn't match headerPrefixPattern {}", transformerName, key, Sensitive.mask(key, value), headerPrefixPattern);
                     return true;
                 })
                 .toArray(Header[]::new);
@@ -308,7 +308,7 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
             String value = Utils.utf8(header.value());
 
             if (key.matches(headerPrefixPattern)) {
-                log.debug("{}: request header {}={} not added to request, matches headerPrefixPattern {}", transformerName, key, value, headerPrefixPattern);
+                log.debug("{}: request header {}={} not added to request, matches headerPrefixPattern {}", transformerName, key, Sensitive.mask(key, value), headerPrefixPattern);
                 continue;
             }
 
@@ -316,20 +316,20 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
                 try {
                     origHeadersMap.put(key, Arrays.asList(value));
                     httpRequest.header(key, value);
-                    log.debug("{}: persistent header {}={} added to request, matches headers.persistentPattern {}", transformerName, key, value, persistentHeadersPattern);
+                    log.debug("{}: persistent header {}={} added to request, matches headers.persistentPattern {}", transformerName, key, Sensitive.mask(key, value), persistentHeadersPattern);
                 } catch (java.lang.IllegalArgumentException e) {
-                    log.debug("{}: persistent header {}={} not added to request", transformerName, key, value, e);
+                    log.debug("{}: persistent header {}={} not added to request", transformerName, key, Sensitive.mask(key, value), e);
                 }
             } else {
-                log.debug("{}: persistent header {}={} not added to request, doesn't match pattern headers.persistentPattern {}", transformerName, key, value, persistentHeadersPattern);
+                log.debug("{}: persistent header {}={} not added to request, doesn't match pattern headers.persistentPattern {}", transformerName, key, Sensitive.mask(key, value), persistentHeadersPattern);
             }
 
             String transientHeadersPattern = reqConfig(recordHeaders, "headers.transientPattern");
             if (null != transientHeadersPattern && key.matches(transientHeadersPattern)) {
                 resHeadersMap.put(key, Arrays.asList(value));
-                log.debug("{}: transient header {}={} added to response, matches headers.transientPattern {}", transformerName, key, value, transientHeadersPattern);
+                log.debug("{}: transient header {}={} added to response, matches headers.transientPattern {}", transformerName, key, Sensitive.mask(key, value), transientHeadersPattern);
             } else {
-                log.debug("{}: transient header {}={} not added to response, doesn't match headers.transientPattern {}", transformerName, key, value, transientHeadersPattern);
+                log.debug("{}: transient header {}={} not added to response, doesn't match headers.transientPattern {}", transformerName, key, Sensitive.mask(key, value), transientHeadersPattern);
             }
         }
 
@@ -346,7 +346,7 @@ public class HttpProduceRequestDataInterceptor extends AbstractProduceRequestDat
                     String[] tokens = httpHeaderString.split("\\s*=\\s*");
                     httpRequest.header(tokens[0], tokens[1]);
                 } catch (Exception e) {
-                    log.warn("{}", httpHeaderString, e);
+                    log.warn("{}", Sensitive.maskEntry(httpHeaderString), e);
                 }
             }
         }
