@@ -106,6 +106,16 @@ When `onException=dlq`, additionally:
 - Record is routed to the DLQ topic instead of the original topic
 - DLQ topic defaults to `{originalTopic}-dlq`, configurable via `onException.dlqTopic`
 
+#### Retriable and Non-retriable Errors
+
+With `onException=error`, a failed record fails its partition with a Kafka error code instead of breaking the connection. Whether the producer retries depends on the code:
+
+| Name | Default | Effect |
+|------|---------|--------|
+| `error.retriable` | `REQUEST_TIMED_OUT` | Code for failures worth retrying: 5xx, 408, 429, connection errors and timeouts. The producer retries, and retry tracking (below) counts the attempts |
+| `error.nonRetriable` | `INVALID_RECORD` | Code for HTTP statuses matching `error.nonRetriableStatus`. The producer fails at once: no retry, no retry counting, no DLQ |
+| `error.nonRetriableStatus` | `^4(?!08\|29)\d\d$` | Regex on the HTTP status code: every 4xx except 408 (Request Timeout) and 429 (Too Many Requests). Blank: every failure is retriable |
+
 ### Retry Tracking
 
 When a record has a transaction ID header and `onException` would throw (causing the producer to retry), the plugin can track how many times that transaction ID has failed. After reaching `retry.maxAttempts`, the record is routed to the DLQ instead of throwing again.
