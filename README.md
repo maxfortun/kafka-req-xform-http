@@ -235,6 +235,7 @@ Each key's `.scopes` companion (e.g. `content_lake_uri.scopes`) can be overridde
 | `HOSTNAME` | Sent to the service as `{prefix}hostname`, and added to the response when `headers.res` matches `hostname` |
 | Any variable matching `headers.envPattern` | When `headers.res` matches `env`, added to the record as `{prefix}env-{NAME}`, with `_` replaced by `-` |
 | `CLASSPATH` | Where `{name}.properties` and `TransformingProduceRequestParser.properties` are found |
+| `KAFKA_XFORM_HTTP_SENSITIVE_HEADERS` | Headers whose values are logged as `***`: a header is sensitive when its name contains a match of this pattern (case-insensitive). Default `authorization\|cookie\|api[-_.]?key\|token\|secret\|passw\|credential\|session\|signature`. Applies to every log line that prints headers or config values, including the request and response dumped on an HTTP error, and to `name=value` pairs in config values (`headers.http`). The headers sent and kept on records are unchanged |
 
 ---
 
